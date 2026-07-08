@@ -1,0 +1,628 @@
+<div id="quiz-root"></div>
+<style>
+  #quiz-root {
+    --bg: #0f1216; --card: #1a1f26; --accent: #6ee7b7; --accent2: #60a5fa;
+    --bad: #f87171; --text: #e5e7eb; --muted: #9ca3af;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    color: var(--text); max-width: 720px; margin: 0 auto; padding: 8px;
+  }
+  .qz-header { text-align: center; margin-bottom: 16px; }
+  .qz-header h1 { font-size: 22px; margin: 0 0 4px 0; }
+  .qz-header p { color: var(--muted); font-size: 14px; margin: 0; }
+  .qz-progress-bar { height: 8px; background: #262b33; border-radius: 999px; overflow: hidden; margin: 16px 0 22px 0; }
+  .qz-progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent2), var(--accent)); transition: width 0.3s ease; }
+  .qz-card { background: var(--card); border-radius: 16px; padding: 24px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); }
+  .qz-category { display: inline-block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent2); background: rgba(96,165,250,0.12); padding: 4px 10px; border-radius: 999px; margin-bottom: 14px; margin-right: 6px; }
+  .qz-tag-fill { color: var(--accent); background: rgba(110,231,183,0.12); }
+  .qz-tag-tf { color: #fbbf24; background: rgba(251,191,36,0.12); }
+  .qz-tag-hard { color: var(--bad); background: rgba(248,113,113,0.12); }
+  .qz-tag-easy { color: #a3e635; background: rgba(163,230,53,0.12); }
+  .qz-question { font-size: 18px; line-height: 1.4; margin-bottom: 18px; }
+  .qz-options { display: flex; flex-direction: column; gap: 10px; }
+  .qz-option { text-align: left; background: #22272e; border: 1px solid #313944; color: var(--text); padding: 12px 16px; border-radius: 10px; font-size: 15px; cursor: pointer; transition: all 0.15s ease; }
+  .qz-option:hover:not(:disabled) { border-color: var(--accent2); background: #262d36; }
+  .qz-option.correct { background: rgba(110,231,183,0.15); border-color: var(--accent); color: var(--accent); }
+  .qz-option.incorrect { background: rgba(248,113,113,0.15); border-color: var(--bad); color: var(--bad); }
+  .qz-option:disabled { cursor: default; }
+  .qz-fill-row { display: flex; gap: 10px; margin-bottom: 4px; }
+  .qz-fill-input { flex: 1; background: #22272e; border: 1px solid #313944; color: var(--text); padding: 12px 14px; border-radius: 10px; font-size: 15px; }
+  .qz-fill-input:focus { outline: none; border-color: var(--accent2); }
+  .qz-fill-input.correct { border-color: var(--accent); color: var(--accent); }
+  .qz-fill-input.incorrect { border-color: var(--bad); color: var(--bad); }
+  .qz-submit { background: var(--accent2); color: #0f1216; border: none; padding: 0 20px; border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 14px; }
+  .qz-submit:disabled { opacity: 0.3; cursor: default; }
+  .qz-explanation { margin-top: 16px; padding: 14px 16px; background: #12161b; border-left: 3px solid var(--accent2); border-radius: 8px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+  .qz-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; }
+  .qz-score { font-size: 14px; color: var(--muted); }
+  .qz-next { background: var(--accent); color: #0f1216; border: none; padding: 10px 20px; border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 14px; }
+  .qz-next:disabled { opacity: 0.3; cursor: default; }
+  .qz-result { text-align: center; }
+  .qz-result h2 { font-size: 26px; margin-bottom: 4px; }
+  .qz-result-score { font-size: 48px; font-weight: 700; background: linear-gradient(90deg, var(--accent2), var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; margin: 12px 0; }
+  .qz-result-msg { color: var(--muted); margin-bottom: 24px; }
+  .qz-restart { background: var(--accent2); color: #0f1216; border: none; padding: 12px 24px; border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 15px; }
+  .qz-review-list { text-align: left; margin-top: 24px; display: flex; flex-direction: column; gap: 10px; }
+  .qz-review-item { background: #22272e; padding: 12px 14px; border-radius: 8px; font-size: 13px; border-left: 3px solid var(--muted); }
+  .qz-review-item.wrong { border-left-color: var(--bad); }
+  .qz-review-item.right { border-left-color: var(--accent); }
+  .qz-mode-select { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }
+  .qz-mode-btn { background: #22272e; border: 1px solid #313944; color: var(--text); padding: 16px; border-radius: 12px; text-align: left; cursor: pointer; font-size: 15px; }
+  .qz-mode-btn:hover { border-color: var(--accent2); }
+  .qz-mode-btn b { color: var(--accent2); }
+  .qz-back-link { background: none; border: none; color: var(--muted); font-size: 13px; cursor: pointer; padding: 0; margin-bottom: 10px; }
+  .qz-back-link:hover { color: var(--accent2); }
+
+  /* Matching game */
+  .qz-match-pair-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .qz-match-col-title { font-size: 12px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.05em; margin-bottom: 8px; }
+  .qz-match-grid { display: flex; flex-direction: column; gap: 10px; }
+  .qz-match-item { background: #22272e; border: 1px solid #313944; color: var(--text); padding: 12px 14px; border-radius: 10px; font-size: 14px; cursor: pointer; text-align: left; min-height: 44px; display: flex; align-items: center; }
+  .qz-match-item:hover:not(.matched):not(.disabled) { border-color: var(--accent2); }
+  .qz-match-item.selected { border-color: var(--accent2); background: rgba(96,165,250,0.15); }
+  .qz-match-item.matched { border-color: var(--accent); background: rgba(110,231,183,0.1); color: var(--accent); opacity: 0.6; cursor: default; }
+  .qz-match-item.wrong-flash { border-color: var(--bad); background: rgba(248,113,113,0.15); }
+  .qz-match-stats { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+
+  /* Ordering game */
+  .qz-order-pool { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+  .qz-order-item { background: #22272e; border: 1px solid #313944; color: var(--text); padding: 12px 14px; border-radius: 10px; font-size: 14px; cursor: pointer; text-align: left; }
+  .qz-order-item:hover:not(.placed) { border-color: var(--accent2); }
+  .qz-order-item.placed { opacity: 0.3; cursor: default; }
+  .qz-order-item.wrong-flash { border-color: var(--bad); background: rgba(248,113,113,0.15); }
+  .qz-order-answer { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+  .qz-order-slot { background: #12161b; border: 1px dashed #313944; padding: 10px 14px; border-radius: 8px; font-size: 14px; color: var(--muted); }
+  .qz-order-slot.filled { border-style: solid; border-color: var(--accent); color: var(--accent); background: rgba(110,231,183,0.08); }
+</style>
+<script>
+(function() {
+  function norm(s) {
+    return (s || "").toString().trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  }
+  function shuffle(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  // ============= EASY MC =============
+  const easyMC = [
+    {cat:"Alfabetización digital", q:"¿Cuáles son las 3 dimensiones de la alfabetización digital?", opts:["Técnica, económica, legal","Técnica, cognitiva, crítica y ética","Social, técnica, financiera","Cognitiva, legal, comercial"], correct:1, exp:"Técnica (saber usar), Cognitiva (saber entender) y Crítica y ética (saber decidir)."},
+    {cat:"Innovación", q:"¿Qué tipo de innovación es una mejora natural sin cambio radical?", opts:["Disruptiva","Incremental","Embrionaria","Exponencial"], correct:1, exp:"Innovación incremental: transición suave sin cambiar las reglas del juego."},
+    {cat:"Curva S", q:"¿Cuántas etapas tiene la Curva S tecnológica?", opts:["3","4","5","6"], correct:1, exp:"4 etapas: embrionaria, emergente, clave y base."},
+    {cat:"Revoluciones industriales", q:"¿En qué año comenzó la Primera Revolución Industrial?", opts:["1780","1850","1900","1950"], correct:0, exp:"1780: máquinas a vapor, ferrocarriles, revolución agrícola. Duró 80 años."},
+    {cat:"Revoluciones industriales", q:"¿Qué trajo principalmente la Segunda Revolución Industrial?", opts:["Máquinas a vapor","Electricidad y producción en serie","Internet","Inteligencia artificial"], correct:1, exp:"Electricidad, Taylorismo, proletariado, socialismo."},
+    {cat:"Transformación digital", q:"¿Qué es la Industria 4.0?", opts:["Un videojuego","Organizaciones que integran tecnologías digitales avanzadas para automatizar procesos","Una red social","Un tipo de nube"], correct:1, exp:"IA, IoT, Big Data, robótica y computación en la nube para automatizar procesos."},
+    {cat:"Transformación digital", q:"¿Qué es la Transformación Digital?", opts:["Solo comprar nuevas computadoras","Cambio en procesos, cultura organizacional y generación de valor usando tecnología","Un curso online","Un tipo de hardware"], correct:1, exp:"No es solo tecnología: implica cambio de procesos, cultura y valor."},
+    {cat:"Habilidades 4.0", q:"¿Qué es el 'Upskilling'?", opts:["Enseñar habilidades para hacer los trabajos viejos con nueva tecnología","Despedir empleados","Programar videojuegos","Comprar nueva tecnología"], correct:0, exp:"Enseñar a los empleados las habilidades para desarrollar sus empleos viejos con nueva tecnología."},
+    {cat:"Software", q:"¿Qué hace un ERP?", opts:["Gestiona redes sociales","Integra todos los procesos de la empresa en un solo sistema","Solo cobra ventas","Diseña páginas web"], correct:1, exp:"ERP: finanzas, stock, RRHH en un solo sistema (ej. SAP)."},
+    {cat:"Software", q:"¿Para qué se usa un CRM?", opts:["Gestionar la relación con los clientes","Programar videojuegos","Cobrar en el mostrador","Editar videos"], correct:0, exp:"CRM guarda contactos, historial y ventas (ej. Salesforce, HubSpot)."},
+    {cat:"Lenguajes y APIs", q:"¿Qué es un framework?", opts:["Un virus informático","Un marco de trabajo con librerías y herramientas para construir software más rápido","Un tipo de base de datos","Una red social"], correct:1, exp:"Contiene el código y controla el flujo del programa."},
+    {cat:"Ciclo de vida del software", q:"¿Cuántas etapas tiene el ciclo de vida del software?", opts:["5","6","7","8"], correct:2, exp:"7 etapas: planificación, análisis, diseño, desarrollo, implementación, mantenimiento, disposición."},
+    {cat:"Marco Cynefin", q:"En el marco Cynefin, ¿qué contexto tiene una sola respuesta correcta y es predecible?", opts:["Obvio","Complicado","Complejo","Caótico"], correct:0, exp:"Dominio Obvio: se aplican mejores prácticas, todo es claro y predecible."},
+    {cat:"Metodologías", q:"¿Qué metodología se usaba antes del enfoque ágil, con etapas secuenciales?", opts:["Scrum","Kanban","Cascada","Lean Startup"], correct:2, exp:"Cascada: enfoque secuencial, una etapa detrás de otra."},
+    {cat:"Metodologías", q:"¿Qué significa Kanban?", opts:["Tarjeta visual","Tablero digital","Reunión diaria","Prueba de software"], correct:0, exp:"Kan = visual, Ban = tarjeta."},
+    {cat:"Scrum", q:"¿Quién es el responsable de priorizar el backlog en Scrum?", opts:["El equipo de desarrollo","El Product Owner","Los stakeholders","El cliente final"], correct:1, exp:"El PO prioriza el backlog y maximiza el valor entregado."},
+    {cat:"Computación", q:"¿Qué es el Kernel?", opts:["Un tipo de memoria RAM","El software más importante del sistema operativo","Un protocolo de red","Un lenguaje de programación"], correct:1, exp:"Facilita el acceso seguro a los distintos programas del software."},
+    {cat:"Redes e Internet", q:"¿Qué hace un ISP?", opts:["Fabrica computadoras","Provee la conexión a Internet y gestiona el tráfico de datos","Programa videojuegos","Vende hardware únicamente"], correct:1, exp:"Provee conexión, asigna IP y gestiona el tráfico de datos del usuario."},
+    {cat:"Cloud computing", q:"¿Qué tipo de nube usa solo una empresa, con más seguridad y control?", opts:["Nube pública","Nube privada","Nube híbrida","Nube comunitaria"], correct:1, exp:"Ideal para organizaciones con datos sensibles."},
+    {cat:"Design Thinking", q:"¿Cuáles son las 5 etapas del Design Thinking según Stanford?", opts:["Empatizar, definir, idear, prototipar, evaluar","Planificar, analizar, diseñar, testear, lanzar","Investigar, crear, vender, escalar, mantener","Ninguna de las anteriores"], correct:0, exp:"Empatizar, Definir, Idear, Prototipar, Evaluar."},
+    {cat:"Blockchain", q:"¿Qué es blockchain?", opts:["Una red social","Tecnología de contabilidad distribuida que almacena información de forma segura e inmutable","Un lenguaje de programación","Un tipo de nube"], correct:1, exp:"Cada transacción genera un bloque inmutable con sello de tiempo."},
+    {cat:"IA / Machine Learning", q:"¿Qué es el Deep Learning?", opts:["Una subárea del Machine Learning basada en redes neuronales con múltiples capas","Lo mismo que la Inteligencia Artificial","Un tipo de base de datos","Un framework de diseño"], correct:0, exp:"Redes neuronales con múltiples capas que aprenden representaciones jerárquicas."},
+    {cat:"Hype Cycle", q:"En el Ciclo de Sobreexpectación de Gartner, ¿qué etapa sigue al 'Pico de expectativas sobredimensionadas'?", opts:["Meseta de productividad","Abismo de desilusión","Rampa de consolidación","Lanzamiento"], correct:1, exp:"No se cumplen las expectativas y la prensa suele abandonar el tema."}
+  ];
+
+  // ============= HARD MC =============
+  const hardMC = [
+    {cat:"Alfabetización digital", q:"Un usuario cree que eligió libremente un producto, pero en realidad la app lo posicionó estratégicamente según sus datos previos. ¿Qué riesgo algorítmico es este?", opts:["Sesgo algorítmico","Manipulación de decisiones","Pérdida de privacidad","Innovación disruptiva"], correct:1, exp:"El usuario cree elegir libremente, pero sus decisiones están condicionadas por recomendaciones automatizadas."},
+    {cat:"Innovación", q:"Una empresa de electrodomésticos mejora año a año la eficiencia energética de sus heladeras, sin cambiar el modelo de negocio. Esto es:", opts:["Innovación disruptiva","Innovación incremental","Tecnología clave","Organización exponencial"], correct:1, exp:"Mejora natural del producto existente, sin cambiar las reglas del juego."},
+    {cat:"Revoluciones industriales", q:"¿Cuál de estos NO es un impacto negativo asociado a la Cuarta Revolución Industrial?", opts:["Brecha digital","Cambio climático","Ansiedad","Reducción de la tasa de mortalidad"], correct:3, exp:"La reducción de mortalidad se asocia a avances de la Segunda Revolución, no es negativo de la 4ta."},
+    {cat:"Transformación digital", q:"Una empresa de retail incorpora e-commerce y además transforma su logística, la experiencia del cliente y pasa a decisiones basadas en datos. Esto es:", opts:["Innovación incremental únicamente","Solo Industria 4.0, sin transformación digital","Transformación digital real","Tecnología base"], correct:2, exp:"No solo cambia la tecnología: transforma procesos, cultura y forma de generar valor."},
+    {cat:"Habilidades 4.0", q:"¿Qué diferencia al 'Human reskilling' del 'Digital reskilling'?", opts:["Son sinónimos","Human reskilling redescubre talentos y fortalezas personales; Digital reskilling enseña habilidades técnicas","Human reskilling es solo para managers","Digital reskilling no requiere tecnología"], correct:1, exp:"Human reskilling: redescubrir talentos escondidos. Digital reskilling: programar, diseñar, aplicar tecnología."},
+    {cat:"Software", q:"Una empresa necesita un sistema urgente y barato, acepta baja adaptación a sus procesos y dependencia de un proveedor externo. ¿Qué tipo de software eligió?", opts:["Software a medida (custom)","Software comercial","IaaS","MRP"], correct:1, exp:"Software comercial: disponibilidad inmediata, costo accesible, baja adaptación."},
+    {cat:"Lenguajes y APIs", q:"¿Cuál es la diferencia principal entre un Framework y una Librería?", opts:["El framework controla el flujo y contiene el código; la librería la usás cuando querés","Son exactamente lo mismo","La librería controla el flujo del programa","El framework es solo para frontend"], correct:0, exp:"El framework invierte el control del programa; la librería es más flexible."},
+    {cat:"Marco Cynefin", q:"En un contexto donde no hay forma de predecir el resultado y este surge con la experiencia, ¿qué dominio y metodología corresponden?", opts:["Obvio → cascada","Complicado → cascada","Complejo → ágil (Scrum)","Caótico → ágil"], correct:2, exp:"En el dominio Complejo no se puede predecir el resultado, se experimenta y se aprende."},
+    {cat:"Scrum", q:"¿En qué se diferencia la Retrospectiva de la Sprint Review?", opts:["Son la misma reunión","La Retrospectiva reflexiona sobre el trabajo del equipo para mejorar; la Review evalúa el producto en sí","La Retrospectiva incluye a los stakeholders y la Review no","La Retrospectiva dura 10 minutos como la Daily"], correct:1, exp:"Retrospectiva: reflexión interna del equipo. Review: evalúa el producto con stakeholders."},
+    {cat:"Metodologías", q:"¿Cuál es la diferencia entre Lean (general) y Lean Startup?", opts:["Son idénticos","Lean ataca la ineficiencia en procesos ya definidos; Lean Startup ataca la incertidumbre sobre qué quiere el mercado","Lean Startup es más antiguo que Lean","Lean solo aplica a software"], correct:1, exp:"Lean Startup adapta los principios Lean a contextos de alta incertidumbre."},
+    {cat:"Redes", q:"¿Cuál es la diferencia entre dirección IP y dirección MAC?", opts:["Son lo mismo","La IP es una etiqueta numérica que ubica al dispositivo en la red; la MAC es un identificador único grabado físicamente en fábrica","La MAC cambia todo el tiempo y la IP es fija de por vida","La IP es física y la MAC es lógica"], correct:1, exp:"IP: puede cambiar. MAC: grabada físicamente al fabricarse, no cambia."},
+    {cat:"Cloud computing", q:"Un hospital y varios centros de salud comparten una infraestructura en la nube exclusiva para instituciones de salud. ¿Qué tipo de nube es?", opts:["Nube pública","Nube privada","Nube híbrida","Nube comunitaria"], correct:3, exp:"Nube comunitaria: compartida por organizaciones con intereses similares."},
+    {cat:"EXO", q:"Las estrictas reglas de Apple sobre qué apps llegan a su tienda son un ejemplo del atributo EXO de:", opts:["Interfaces (hemisferio IDEAS)","Personal bajo demanda (hemisferio ESCALAR)","Activos apalancados (hemisferio ESCALAR)","Compromiso (hemisferio ESCALAR)"], correct:0, exp:"Interfaces: procesos personalizados de cómo la EXO interactúa con clientes y organizaciones."},
+    {cat:"IA / Machine Learning", q:"En la jerarquía IA → Machine Learning → Deep Learning, ¿cuál es correcta?", opts:["Deep Learning es más general que IA","Machine Learning es un subconjunto de IA, y Deep Learning es un subconjunto de Machine Learning","IA es un subconjunto de Deep Learning","Son tres campos totalmente independientes"], correct:1, exp:"IA (campo amplio) > Machine Learning (subcampo) > Deep Learning (subárea de ML)."},
+    {cat:"Kotter", q:"Un gerente logra el cambio a nivel de procesos pero no comunica ni entrena a su equipo, que termina resistiéndose. ¿Qué fase de Kotter descuidó?", opts:["Fase 1: crear urgencia","Fase 5: fomentar estructuras, capacitar y confrontar resistentes","Fase 3: visión estratégica","Fase 8: hacer perdurar el cambio"], correct:1, exp:"Fase 5: alinear recursos, confrontar resistentes, proporcionar capacitación."},
+    {cat:"Hype Cycle", q:"Una tecnología dejó de estar en los medios, pero algunas empresas siguen experimentando para entender sus beneficios reales. ¿En qué etapa está?", opts:["Pico de expectativas sobredimensionadas","Abismo de desilusión","Rampa de consolidación","Meseta de productividad"], correct:2, exp:"Rampa de consolidación: la prensa dejó de cubrirla pero algunas empresas siguen probando."}
+  ];
+
+  // ============= TRUE / FALSE (as mc with 2 options) =============
+  const trueFalseRaw = [
+    {s:"La alfabetización digital alcanza con saber usar aplicaciones.", v:false, fix:"No alcanza con saber usar apps, hace falta también comprensión crítica."},
+    {s:"El sesgo algorítmico limita la diversidad de información que recibe el usuario.", v:true, fix:"El algoritmo prioriza contenido similar al ya consumido, generando una burbuja informativa."},
+    {s:"La tecnología clave está al alcance de todas las empresas por igual.", v:false, fix:"Solo unos pocos competidores conocen y aplican la tecnología clave."},
+    {s:"Internet apareció durante la Segunda Revolución Industrial.", v:false, fix:"Internet (1983) aparece en la Tercera Revolución Industrial."},
+    {s:"Una empresa que solo incorpora IA sin cambiar su cultura organizacional logró una transformación digital completa.", v:false, fix:"Sin cambio de procesos y cultura, no hay transformación digital real."},
+    {s:"Un ERP se usa principalmente para gestionar la relación con los clientes.", v:false, fix:"Eso es un CRM; el ERP integra finanzas, stock y RRHH."},
+    {s:"En el marco Cynefin, el dominio 'Complejo' tiene una única solución predecible.", v:false, fix:"En el dominio Complejo no hay solución clara, hay que experimentar."},
+    {s:"La metodología en cascada es completamente obsoleta y nunca debería usarse.", v:false, fix:"Sigue funcionando bien para procesos mecánicos sin escenarios de incertidumbre."},
+    {s:"En Scrum, el Product Owner es quien construye el incremento de cada sprint.", v:false, fix:"Eso lo hace el equipo de desarrollo; el PO prioriza el backlog."},
+    {s:"La dirección MAC puede cambiar constantemente igual que la IP.", v:false, fix:"La MAC es grabada físicamente en fábrica y no cambia."},
+    {s:"Una Organización Exponencial (EXO) logra mayor impacto con más inversión y más personal que la competencia.", v:false, fix:"Las EXO logran 10x más impacto con MENOR inversión y menos personas."},
+    {s:"Blockchain permite modificar libremente cualquier transacción ya registrada.", v:false, fix:"Cada transacción genera un bloque inmutable, no se puede modificar."},
+    {s:"El Deep Learning requiere que los ingenieros extraigan manualmente las características de los datos.", v:false, fix:"El Deep Learning aprende automáticamente las características directamente de los datos."},
+    {s:"Según Kotter, el cambio cultural profundo ocurre principalmente al principio del proceso de transformación.", v:false, fix:"Ocurre mayormente al final, una vez comprobado que los nuevos métodos funcionan."},
+    {s:"El manifiesto ágil prioriza el software funcionando por sobre la documentación extensa.", v:true, fix:"Segundo valor del manifiesto ágil."},
+    {s:"ARPANET adoptó el protocolo TCP/IP en 1982, dando origen a Internet.", v:true, fix:"Correcto: en 1982 nace Internet (International Net)."},
+    {s:"El SaaS requiere que la empresa instale el software localmente en sus servidores.", v:false, fix:"El SaaS se accede vía internet sin instalación local."},
+    {s:"Las 5 etapas del Design Thinking (Stanford) son empatizar, definir, idear, prototipar y evaluar.", v:true, fix:"Correcto."}
+  ];
+  const tfQuestions = trueFalseRaw.map(item => ({
+    cat: "Verdadero o Falso", type: "tf",
+    q: item.s, opts: ["Verdadero","Falso"], correct: item.v ? 0 : 1, exp: item.fix
+  }));
+
+  // ============= FILL IN THE BLANK =============
+  const easyFill = [
+    {cat:"Alfabetización digital", q:"Alfabetización digital: saber usar, saber entender y saber ______.", answers:["decidir"], exp:"La dimensión crítica y ética implica 'saber decidir'."},
+    {cat:"Innovación", q:"Netflix vs Blockbuster es un ejemplo de innovación ______.", answers:["disruptiva"], exp:"Cambia radicalmente el modelo de negocio dentro de un mercado existente."},
+    {cat:"Revoluciones industriales", q:"La Primera Revolución Industrial comenzó en el año ______.", answers:["1780"], exp:"1780: máquinas a vapor y ferrocarriles."},
+    {cat:"Software", q:"Un ERP integra finanzas, stock y ______ en un solo sistema.", answers:["rrhh","recursos humanos"], exp:"ERP: Enterprise Resource Planning."},
+    {cat:"Software", q:"Un CRM gestiona la relación con los ______.", answers:["clientes"], exp:"CRM: Customer Relationship Management."},
+    {cat:"Lenguajes y APIs", q:"El ______ es el marco de trabajo que contiene librerías y controla el flujo del programa.", answers:["framework"], exp:"El framework invierte el control del programa."},
+    {cat:"Scrum", q:"El Product Owner prioriza el ______ para maximizar el valor entregado.", answers:["backlog"], exp:"El PO gestiona el backlog del producto."},
+    {cat:"Redes", q:"El ISP provee la ______ a Internet y gestiona el tráfico de datos.", answers:["conexion","conexión"], exp:"ISP: Internet Service Provider."},
+    {cat:"Cloud computing", q:"La nube ______ la usa solo una empresa, con más seguridad y control.", answers:["privada"], exp:"Ideal para organizaciones con datos sensibles."},
+    {cat:"Cloud computing", q:"SaaS permite acceder a software a través de ______ sin instalación local.", answers:["internet"], exp:"SaaS: Software as a Service."},
+    {cat:"Blockchain", q:"Blockchain almacena información en bloques ______, que no pueden modificarse.", answers:["inmutables","inmutable"], exp:"Cada bloque tiene un sello de tiempo y no puede modificarse."},
+    {cat:"IA", q:"El Deep Learning se basa en redes ______ con múltiples capas.", answers:["neuronales","neuronal"], exp:"Redes neuronales artificiales de múltiples capas."}
+  ];
+  const hardFill = [
+    {cat:"Scrum", q:"Una palabra clave del examen: el acto de repetir un proceso para mejorar un resultado se llama ______.", answers:["iteracion","iteración"], exp:"Iteración: repetir un proceso para alcanzar una meta o mejorar un resultado."},
+    {cat:"EXO", q:"MTP significa Propósito Transformador ______.", answers:["masivo"], exp:"MTP: Massive Transformative Purpose. No se trata de la empresa, se trata del mundo."},
+    {cat:"Metodologías ágiles", q:"El manifiesto ágil prioriza tener software funcionando por sobre una documentación ______.", answers:["extensa"], exp:"Segundo valor del manifiesto ágil."},
+    {cat:"Kotter", q:"La primera fase de Kotter consiste en crear un sentido de ______ sobre la necesidad de cambio.", answers:["urgencia"], exp:"Fase 1: crear urgencia para acelerar el proceso de cambio."},
+    {cat:"Metodologías ágiles", q:"Kanban viene del japonés: 'Kan' significa visual y 'Ban' significa ______.", answers:["tarjeta"], exp:"Kanban = 'tarjeta visual'."},
+    {cat:"Hype Cycle", q:"Después del pico de expectativas sobredimensionadas viene el abismo de ______.", answers:["desilusion","desilusión"], exp:"No se cumplen las expectativas y la prensa suele abandonar el tema."},
+    {cat:"Redes", q:"En el modelo cliente-servidor, el servidor es quien ______ a los pedidos de los clientes.", answers:["responde"], exp:"El cliente hace peticiones; el servidor responde."},
+    {cat:"Internet", q:"ARPANET adoptó el protocolo TCP/IP en el año ______, y así nació Internet.", answers:["1982"], exp:"1982: nace Internet (International Net)."},
+    {cat:"Lean", q:"El objetivo central de Lean es la eliminación sistemática del ______ (waste) en cualquier proceso.", answers:["desperdicio"], exp:"Lean (Toyota Production System)."},
+    {cat:"Marco Cynefin", q:"En Cynefin, el dominio donde hay una sola respuesta correcta y todo es predecible se llama ______.", answers:["obvio"], exp:"Dominio Obvio: mejores prácticas, todo predecible."},
+    {cat:"Revoluciones industriales", q:"La Segunda Revolución Industrial trajo el sistema de producción en serie conocido como ______.", answers:["taylorismo"], exp:"Taylorismo: sistema de producción en serie."},
+    {cat:"Cloud computing", q:"El PaaS ofrece un entorno listo para desarrollar, probar y ______ aplicaciones.", answers:["ejecutar"], exp:"PaaS: Platform as a Service."},
+    {cat:"Alfabetización digital", q:"Una de las 4 palabras clave del examen sobre riesgos algorítmicos, junto a sesgo, profiling y autonomía, es ______.", answers:["personalizacion","personalización"], exp:"Palabras clave: sesgo, profiling, autonomía, personalización."},
+    {cat:"Kotter", q:"Según Kotter, la mayor parte del cambio cultural real ocurre al ______ del proceso de transformación.", answers:["final"], exp:"Los nuevos enfoques se arraigan al final, cuando se comprueba que funcionan."}
+  ];
+
+  // ============= MATCHING SETS =============
+  const matchSets = [
+    {title:"Reuniones de Scrum", pairs:[
+      {term:"Daily Sprint", def:"Reunión de 10-15 min para inspeccionar el progreso"},
+      {term:"Sprint Planning", def:"Acuerdo entre equipo y PO sobre el alcance del sprint"},
+      {term:"Sprint Review", def:"Se evalúa el producto junto a los stakeholders"},
+      {term:"Retrospectiva", def:"Reflexión del equipo para mejorar tras el feedback"}
+    ]},
+    {title:"Software empresarial y sus ejemplos", pairs:[
+      {term:"ERP", def:"Integra finanzas, stock y RRHH (ej. SAP)"},
+      {term:"CRM", def:"Gestiona la relación con clientes (ej. Salesforce)"},
+      {term:"BI", def:"Dashboards y reportes para decisiones (ej. Power BI)"},
+      {term:"POS", def:"Cobrar productos en tienda (ej. Mercado Pago Point)"},
+      {term:"CMS", def:"Crear y editar páginas web (ej. WordPress)"},
+      {term:"LMS", def:"Gestiona cursos online (ej. Moodle)"}
+    ]},
+    {title:"Modelos de servicios en la nube", pairs:[
+      {term:"IaaS", def:"Alquilás infraestructura: procesadores, memoria, almacenamiento"},
+      {term:"PaaS", def:"Entorno listo para desarrollar, probar y ejecutar apps"},
+      {term:"SaaS", def:"Accedés a software vía internet sin instalación local"},
+      {term:"On premises", def:"La empresa gestiona todo su propio hardware"}
+    ]},
+    {title:"Revoluciones industriales", pairs:[
+      {term:"Primera (1780)", def:"Máquinas a vapor y ferrocarriles"},
+      {term:"Segunda (s. XX)", def:"Electricidad y producción en serie (Taylorismo)"},
+      {term:"Tercera", def:"Informática, digitalización e Internet (1983)"},
+      {term:"Cuarta", def:"Sistemas ciber-físicos, IA y crecimiento exponencial"}
+    ]},
+    {title:"Marco Cynefin: dominio y enfoque", pairs:[
+      {term:"Obvio", def:"Una sola respuesta correcta, todo es predecible"},
+      {term:"Complicado", def:"Varias soluciones posibles, se resuelve con análisis y expertos"},
+      {term:"Complejo", def:"No hay solución clara, hay que experimentar y aprender"},
+      {term:"Caótico", def:"Situación urgente, se necesita acción inmediata"}
+    ]},
+    {title:"Tipos de nube", pairs:[
+      {term:"Nube privada", def:"La usa una sola empresa, máxima seguridad y control"},
+      {term:"Nube pública", def:"La maneja un proveedor externo, cualquiera puede usarla"},
+      {term:"Nube híbrida", def:"Mezcla de privada y pública según necesidad"},
+      {term:"Nube comunitaria", def:"Compartida por organizaciones con intereses similares (ej. hospitales)"}
+    ]}
+  ];
+
+  // ============= ORDERING EXERCISES =============
+  const orderingExercises = [
+    {title:"Historia de Internet", steps:["Telenet: versión comercial de ARPANET (1974)","Primer SPAM, término aparece en Usenet (1978)","Usenet: sistema abierto centrado en el e-mail (1979)","ARPANET adopta TCP/IP y nace Internet (1982)"]},
+    {title:"Ciclo de vida del software", steps:["Planificación","Análisis","Diseño","Desarrollo","Implementación","Mantenimiento y funcionamiento","Disposición"]},
+    {title:"Ciclo de sobreexpectación de Gartner (Hype Cycle)", steps:["Lanzamiento","Pico de expectativas sobredimensionadas","Abismo de desilusión","Rampa de consolidación","Meseta de productividad"]},
+    {title:"Fases de gestión del cambio de Kotter (simplificado)", steps:["Crear un sentido de urgencia","Formar una coalición poderosa","Establecer la visión estratégica","Comunicar la visión de cambio","Fomentar la acción y capacitar al equipo","Festejar y dar visibilidad a los logros","Consolidar los cambios en toda la organización","Hacer que el cambio perdure en la cultura"]}
+  ];
+
+  // ============================================================
+  // STATE + RENDER
+  // ============================================================
+  let state = { screen: 'menu' };
+  const root = document.getElementById('quiz-root');
+
+  // ---------- TRIVIA ----------
+  function startTrivia(level) {
+    let pool;
+    if (level === 'facil') {
+      pool = shuffle([
+        ...easyMC.map(q => ({...q, type:'mc'})),
+        ...easyFill.map(q => ({...q, type:'fill'})),
+        ...tfQuestions.slice(0, 8)
+      ]);
+    } else if (level === 'dificil') {
+      pool = shuffle([
+        ...hardMC.map(q => ({...q, type:'mc'})),
+        ...hardFill.map(q => ({...q, type:'fill'})),
+        ...tfQuestions.slice(8)
+      ]);
+    } else {
+      pool = shuffle([
+        ...easyMC.map(q => ({...q, type:'mc'})),
+        ...hardMC.map(q => ({...q, type:'mc'})),
+        ...easyFill.map(q => ({...q, type:'fill'})),
+        ...hardFill.map(q => ({...q, type:'fill'})),
+        ...tfQuestions
+      ]);
+    }
+    state = { screen:'trivia', level, order: pool, current: 0, score: 0, answered: false, selectedIdx: null, fillValue: '', fillResult: null, review: [] };
+    render();
+  }
+  function selectMcOption(idx) {
+    if (state.answered) return;
+    state.answered = true;
+    state.selectedIdx = idx;
+    const q = state.order[state.current];
+    const isCorrect = idx === q.correct;
+    if (isCorrect) state.score++;
+    state.review.push({ q: q.q, correct: isCorrect, correctAnswer: q.opts[q.correct] });
+    render();
+  }
+  function submitFill() {
+    if (state.answered) return;
+    const q = state.order[state.current];
+    const val = norm(state.fillValue);
+    const isCorrect = q.answers.some(a => norm(a) === val);
+    state.answered = true;
+    state.fillResult = isCorrect;
+    if (isCorrect) state.score++;
+    state.review.push({ q: q.q, correct: isCorrect, correctAnswer: q.answers[0] });
+    render();
+  }
+  function nextTriviaQuestion() {
+    if (state.current < state.order.length - 1) {
+      state.current++; state.answered = false; state.selectedIdx = null; state.fillValue = ''; state.fillResult = null;
+      render();
+    } else {
+      state.screen = 'trivia-result';
+      render();
+    }
+  }
+
+  // ---------- MATCHING ----------
+  function startMatch(setIdx) {
+    const set = setIdx === 'random'
+      ? { title: "Mix de todo", pairs: shuffle(matchSets.flatMap(s => s.pairs)).slice(0, 8) }
+      : matchSets[setIdx];
+    const terms = shuffle(set.pairs.map((p, i) => ({ id: i, text: p.term })));
+    const defs = shuffle(set.pairs.map((p, i) => ({ id: i, text: p.def })));
+    state = { screen:'match', title: set.title, terms, defs, matched: [], selectedTerm: null, selectedDef: null, wrongFlash: null, attempts: 0 };
+    render();
+  }
+  function clickTerm(id) { if (state.matched.includes(id)) return; state.selectedTerm = id; checkMatch(); render(); }
+  function clickDef(id) { if (state.matched.includes(id)) return; state.selectedDef = id; checkMatch(); render(); }
+  function checkMatch() {
+    if (state.selectedTerm !== null && state.selectedDef !== null) {
+      state.attempts++;
+      if (state.selectedTerm === state.selectedDef) {
+        state.matched.push(state.selectedTerm);
+        state.selectedTerm = null; state.selectedDef = null;
+      } else {
+        state.wrongFlash = { term: state.selectedTerm, def: state.selectedDef };
+        setTimeout(() => { state.wrongFlash = null; state.selectedTerm = null; state.selectedDef = null; render(); }, 700);
+      }
+    }
+  }
+
+  // ---------- ORDERING ----------
+  function startOrder(idx) {
+    const ex = orderingExercises[idx];
+    const shuffled = shuffle(ex.steps.map((s, i) => ({ id: i, text: s })));
+    state = { screen:'order', title: ex.title, pool: shuffled, placed: [], nextIndex: 0, wrongId: null, attempts: 0 };
+    render();
+  }
+  function clickOrderItem(id) {
+    if (state.placed.includes(id)) return;
+    state.attempts++;
+    if (id === state.nextIndex) {
+      state.placed.push(id);
+      state.nextIndex++;
+      render();
+    } else {
+      state.wrongId = id;
+      setTimeout(() => { state.wrongId = null; render(); }, 600);
+      render();
+    }
+  }
+
+  // ================= RENDER =================
+  function render() {
+    if (state.screen === 'menu') {
+      root.innerHTML = `
+        <div class="qz-header">
+          <h1>🧠 Repaso: Tecnología y Cultura Digital</h1>
+          <p>Elegí el modo de juego</p>
+        </div>
+        <div class="qz-card"><div class="qz-mode-select" id="mode-buttons"></div></div>
+      `;
+      const container = document.getElementById('mode-buttons');
+      const modes = [
+        { label: '🟢 Trivia — Nivel Fácil', desc: 'Opción múltiple, completar y V/F básicos', action: () => startTrivia('facil') },
+        { label: '🔴 Trivia — Nivel Difícil', desc: 'Casos de aplicación, comparaciones, términos específicos', action: () => startTrivia('dificil') },
+        { label: '🔀 Trivia — Mixta (todo)', desc: 'Fácil + difícil mezclado, banco completo', action: () => startTrivia('mixto') },
+        { label: '🧩 Juego de emparejar', desc: 'Relacioná conceptos con su definición', action: () => { state.screen = 'match-menu'; render(); } },
+        { label: '🔢 Ordenar cronológicamente', desc: 'Reconstruí la secuencia correcta', action: () => { state.screen = 'order-menu'; render(); } }
+      ];
+      modes.forEach(m => {
+        const btn = document.createElement('button');
+        btn.className = 'qz-mode-btn';
+        btn.innerHTML = `<b>${m.label}</b><br><span style="color:var(--muted);font-size:13px">${m.desc}</span>`;
+        btn.onclick = m.action;
+        container.appendChild(btn);
+      });
+      return;
+    }
+
+    if (state.screen === 'match-menu') {
+      root.innerHTML = `
+        <div class="qz-header"><h1>🧩 Juego de emparejar</h1><p>Elegí qué set de conceptos querés relacionar</p></div>
+        <div class="qz-card">
+          <button class="qz-back-link" id="back-btn">← Volver al menú</button>
+          <div class="qz-mode-select" id="set-buttons"></div>
+        </div>
+      `;
+      document.getElementById('back-btn').onclick = () => { state.screen = 'menu'; render(); };
+      const container = document.getElementById('set-buttons');
+      matchSets.forEach((s, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'qz-mode-btn';
+        btn.innerHTML = `<b>${s.title}</b><br><span style="color:var(--muted);font-size:13px">${s.pairs.length} pares</span>`;
+        btn.onclick = () => startMatch(i);
+        container.appendChild(btn);
+      });
+      const randBtn = document.createElement('button');
+      randBtn.className = 'qz-mode-btn';
+      randBtn.innerHTML = `<b>🎲 Mix aleatorio</b><br><span style="color:var(--muted);font-size:13px">8 pares al azar de todos los sets</span>`;
+      randBtn.onclick = () => startMatch('random');
+      container.appendChild(randBtn);
+      return;
+    }
+
+    if (state.screen === 'order-menu') {
+      root.innerHTML = `
+        <div class="qz-header"><h1>🔢 Ordenar cronológicamente</h1><p>Elegí qué secuencia querés reconstruir</p></div>
+        <div class="qz-card">
+          <button class="qz-back-link" id="back-btn">← Volver al menú</button>
+          <div class="qz-mode-select" id="order-buttons"></div>
+        </div>
+      `;
+      document.getElementById('back-btn').onclick = () => { state.screen = 'menu'; render(); };
+      const container = document.getElementById('order-buttons');
+      orderingExercises.forEach((ex, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'qz-mode-btn';
+        btn.innerHTML = `<b>${ex.title}</b><br><span style="color:var(--muted);font-size:13px">${ex.steps.length} pasos</span>`;
+        btn.onclick = () => startOrder(i);
+        container.appendChild(btn);
+      });
+      return;
+    }
+
+    if (state.screen === 'trivia') {
+      const q = state.order[state.current];
+      const progress = (state.current / state.order.length) * 100;
+      let typeTag = '';
+      if (q.type === 'fill') typeTag = '<span class="qz-category qz-tag-fill">Completar</span>';
+      if (q.type === 'tf') typeTag = '<span class="qz-category qz-tag-tf">V / F</span>';
+
+      root.innerHTML = `
+        <div class="qz-header">
+          <h1>🧠 Repaso: Tecnología y Cultura Digital</h1>
+          <p>Pregunta ${state.current + 1} de ${state.order.length}</p>
+        </div>
+        <div class="qz-progress-bar"><div class="qz-progress-fill" style="width:${progress}%"></div></div>
+        <div class="qz-card">
+          <div class="qz-category">${q.cat}</div>${typeTag}
+          <div class="qz-question">${q.q}</div>
+          <div id="answer-area"></div>
+          <div id="explanation-area"></div>
+          <div class="qz-footer">
+            <div class="qz-score">Puntaje: ${state.score}/${state.current + (state.answered ? 1 : 0)}</div>
+            <button class="qz-next" id="next-btn" ${state.answered ? '' : 'disabled'}>
+              ${state.current < state.order.length - 1 ? 'Siguiente →' : 'Ver resultado →'}
+            </button>
+          </div>
+        </div>
+      `;
+
+      const answerArea = document.getElementById('answer-area');
+      if (q.type === 'mc' || q.type === 'tf') {
+        const optsDiv = document.createElement('div');
+        optsDiv.className = 'qz-options';
+        q.opts.forEach((opt, idx) => {
+          const btn = document.createElement('button');
+          btn.className = 'qz-option';
+          btn.textContent = opt;
+          if (state.answered) {
+            btn.disabled = true;
+            if (idx === q.correct) btn.classList.add('correct');
+            else if (idx === state.selectedIdx) btn.classList.add('incorrect');
+          }
+          btn.onclick = () => selectMcOption(idx);
+          optsDiv.appendChild(btn);
+        });
+        answerArea.appendChild(optsDiv);
+      } else {
+        const row = document.createElement('div');
+        row.className = 'qz-fill-row';
+        const input = document.createElement('input');
+        input.className = 'qz-fill-input';
+        input.type = 'text';
+        input.placeholder = 'Escribí la palabra o frase corta...';
+        input.value = state.fillValue;
+        input.disabled = state.answered;
+        if (state.answered) input.classList.add(state.fillResult ? 'correct' : 'incorrect');
+        input.oninput = (e) => { state.fillValue = e.target.value; };
+        input.onkeydown = (e) => { if (e.key === 'Enter') submitFill(); };
+        const submitBtn = document.createElement('button');
+        submitBtn.className = 'qz-submit';
+        submitBtn.textContent = 'Verificar';
+        submitBtn.disabled = state.answered;
+        submitBtn.onclick = submitFill;
+        row.appendChild(input); row.appendChild(submitBtn);
+        answerArea.appendChild(row);
+        setTimeout(() => input.focus(), 0);
+      }
+
+      if (state.answered) {
+        const expDiv = document.createElement('div');
+        expDiv.className = 'qz-explanation';
+        let prefix = '💡 ';
+        if (q.type === 'fill') prefix = state.fillResult ? '✅ ¡Correcto! ' : `❌ Respuesta esperada: "${q.answers[0]}". `;
+        expDiv.innerHTML = prefix + q.exp;
+        document.getElementById('explanation-area').appendChild(expDiv);
+      }
+      document.getElementById('next-btn').onclick = nextTriviaQuestion;
+      return;
+    }
+
+    if (state.screen === 'trivia-result') {
+      const pct = Math.round((state.score / state.order.length) * 100);
+      let msg = pct >= 90 ? '¡Excelente! Estás muy bien preparado para el parcial.'
+        : pct >= 70 ? 'Bien, pero repasá los temas que fallaste.'
+        : pct >= 50 ? 'Vas por buen camino, necesitás repasar más.'
+        : 'Te conviene volver a leer el resumen antes del parcial.';
+      root.innerHTML = `
+        <div class="qz-card qz-result">
+          <h2>Resultado</h2>
+          <div class="qz-result-score">${state.score}/${state.order.length}</div>
+          <div class="qz-result-msg">${pct}% correctas — ${msg}</div>
+          <button class="qz-restart" id="restart-btn">Elegir otro modo</button>
+          <div class="qz-review-list" id="review-list"></div>
+        </div>
+      `;
+      document.getElementById('restart-btn').onclick = () => { state = { screen: 'menu' }; render(); };
+      const reviewList = document.getElementById('review-list');
+      state.review.forEach(r => {
+        const div = document.createElement('div');
+        div.className = 'qz-review-item ' + (r.correct ? 'right' : 'wrong');
+        div.innerHTML = r.correct ? `✅ ${r.q}` : `❌ ${r.q}<br><span style="color:var(--accent)">Correcta: ${r.correctAnswer}</span>`;
+        reviewList.appendChild(div);
+      });
+      return;
+    }
+
+    if (state.screen === 'match') {
+      const total = state.terms.length; const done = state.matched.length;
+      root.innerHTML = `
+        <div class="qz-header"><h1>🧩 ${state.title}</h1><p>Tocá un concepto y después su definición correcta</p></div>
+        <div class="qz-card">
+          <button class="qz-back-link" id="back-btn">← Volver</button>
+          <div class="qz-match-stats"><span>Emparejados: ${done}/${total}</span><span>Intentos: ${state.attempts}</span></div>
+          <div class="qz-match-pair-row">
+            <div><div class="qz-match-col-title">Concepto</div><div class="qz-match-grid" id="terms-col"></div></div>
+            <div><div class="qz-match-col-title">Definición</div><div class="qz-match-grid" id="defs-col"></div></div>
+          </div>
+          <div id="match-complete"></div>
+        </div>
+      `;
+      document.getElementById('back-btn').onclick = () => { state.screen = 'match-menu'; render(); };
+      const termsCol = document.getElementById('terms-col');
+      state.terms.forEach(t => {
+        const btn = document.createElement('button');
+        btn.className = 'qz-match-item';
+        btn.textContent = t.text;
+        if (state.matched.includes(t.id)) btn.classList.add('matched');
+        if (state.selectedTerm === t.id) btn.classList.add('selected');
+        if (state.wrongFlash && state.wrongFlash.term === t.id) btn.classList.add('wrong-flash');
+        btn.onclick = () => clickTerm(t.id);
+        termsCol.appendChild(btn);
+      });
+      const defsCol = document.getElementById('defs-col');
+      state.defs.forEach(d => {
+        const btn = document.createElement('button');
+        btn.className = 'qz-match-item';
+        btn.textContent = d.text;
+        if (state.matched.includes(d.id)) btn.classList.add('matched');
+        if (state.selectedDef === d.id) btn.classList.add('selected');
+        if (state.wrongFlash && state.wrongFlash.def === d.id) btn.classList.add('wrong-flash');
+        btn.onclick = () => clickDef(d.id);
+        defsCol.appendChild(btn);
+      });
+      if (done === total) {
+        document.getElementById('match-complete').innerHTML = `
+          <div class="qz-explanation" style="margin-top:20px;text-align:center;border-left:none;">🎉 ¡Completaste el set en ${state.attempts} intentos!</div>
+          <div style="text-align:center;margin-top:14px;"><button class="qz-restart" id="match-again">Elegir otro set</button></div>
+        `;
+        document.getElementById('match-again').onclick = () => { state.screen = 'match-menu'; render(); };
+      }
+      return;
+    }
+
+    if (state.screen === 'order') {
+      const total = state.pool.length;
+      root.innerHTML = `
+        <div class="qz-header"><h1>🔢 ${state.title}</h1><p>Tocá el paso que sigue en el orden correcto</p></div>
+        <div class="qz-card">
+          <button class="qz-back-link" id="back-btn">← Volver</button>
+          <div class="qz-match-stats"><span>Ubicados: ${state.placed.length}/${total}</span><span>Intentos: ${state.attempts}</span></div>
+          <div class="qz-order-answer" id="order-answer"></div>
+          <div class="qz-order-pool" id="order-pool"></div>
+          <div id="order-complete"></div>
+        </div>
+      `;
+      document.getElementById('back-btn').onclick = () => { state.screen = 'order-menu'; render(); };
+      const answerDiv = document.getElementById('order-answer');
+      for (let i = 0; i < total; i++) {
+        const slot = document.createElement('div');
+        const filled = i < state.placed.length;
+        slot.className = 'qz-order-slot' + (filled ? ' filled' : '');
+        if (filled) {
+          const item = state.pool.find(p => p.id === state.placed[i]);
+          slot.textContent = `${i + 1}. ${item.text}`;
+        } else {
+          slot.textContent = `${i + 1}. ______`;
+        }
+        answerDiv.appendChild(slot);
+      }
+      const poolDiv = document.getElementById('order-pool');
+      state.pool.forEach(item => {
+        if (state.placed.includes(item.id)) return;
+        const btn = document.createElement('button');
+        btn.className = 'qz-order-item';
+        btn.textContent = item.text;
+        if (state.wrongId === item.id) btn.classList.add('wrong-flash');
+        btn.onclick = () => clickOrderItem(item.id);
+        poolDiv.appendChild(btn);
+      });
+      if (state.placed.length === total) {
+        document.getElementById('order-complete').innerHTML = `
+          <div class="qz-explanation" style="text-align:center;border-left:none;">🎉 ¡Reconstruiste la secuencia en ${state.attempts} intentos!</div>
+          <div style="text-align:center;margin-top:14px;"><button class="qz-restart" id="order-again">Elegir otra secuencia</button></div>
+        `;
+        document.getElementById('order-again').onclick = () => { state.screen = 'order-menu'; render(); };
+      }
+      return;
+    }
+  }
+
+  render();
+})();
+</script>
